@@ -75,7 +75,23 @@ export interface ResearchBundle {
   cmsFindings: CmsFindings;
   legalActions: LegalAction[];
   mediaCoverage: MediaCoverageItem[];
+  proPublicaUrl: string;
+  careCompareUrl: string;
   researchedAt: string; // ISO timestamp
+}
+
+/**
+ * The CMS-only, no-LLM-required deep dive on one facility's inspection
+ * history: every deficiency and penalty in the review window (not truncated
+ * for a quick-glance UI), plus deterministic public reference links. This is
+ * available without ANTHROPIC_API_KEY being configured at all.
+ */
+export interface InspectionReport {
+  facility: Facility;
+  cmsFindings: CmsFindings;
+  proPublicaUrl: string;
+  careCompareUrl: string;
+  generatedAt: string; // ISO timestamp
 }
 
 export interface DraftResult {

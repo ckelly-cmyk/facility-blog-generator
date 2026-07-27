@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { buildExportHtml } from "@/lib/export-html";
-import type { DraftResult, Facility, FacilityStatus, ResearchBundle } from "@/lib/types";
+import { isImmediateJeopardy, severityLabel } from "@/lib/severity";
+import type { DraftResult, Facility, FacilityStatus, InspectionReport, ResearchBundle } from "@/lib/types";
 
 function StarPills({ facility }: { facility: Facility }) {
   const entries: Array<[string, number | null]> = [
@@ -49,8 +50,12 @@ export default function FacilityCard({
   error,
   bundle,
   draft,
+  inspectionReport,
+  inspectionLoading,
+  inspectionError,
   onResearch,
   onGenerateDraft,
+  onViewInspectionReport,
   onDraftChange,
   onToggleReviewed,
 }: {
@@ -59,8 +64,12 @@ export default function FacilityCard({
   error: string | null;
   bundle: ResearchBundle | null;
   draft: DraftResult | null;
+  inspectionReport: InspectionReport | null;
+  inspectionLoading: boolean;
+  inspectionError: string | null;
   onResearch: () => void;
   onGenerateDraft: () => void;
+  onViewInspectionReport: () => void;
   onDraftChange: (draft: DraftResult) => void;
   onToggleReviewed: () => void;
 }) {
@@ -100,9 +109,95 @@ export default function FacilityCard({
         <div className="facility-card-body">
           {error && <div className="error-text">{error}</div>}
 
+          <div>
+            <div className="section-title">Full inspection report (CMS public data only — no API key needed)</div>
+            {inspectionError && <div className="error-text" style={{ marginBottom: 8 }}>{inspectionError}</div>}
+            <button className="btn secondary" type="button" onClick={onViewInspectionReport} disabled={inspectionLoading}>
+              {inspectionLoading ? "Loading…" : inspectionReport ? "Refresh inspection report" : "View full inspection report"}
+            </button>
+
+            {inspectionReport && (
+              <div style={{ marginTop: 14 }}>
+                <p style={{ fontSize: "0.88rem" }}>
+                  {facility.certifiedBeds ?? "n/a"} certified beds · {facility.ownershipType || "ownership type n/a"}
+                  {facility.specialFocusStatus ? ` · Special Focus Facility: ${facility.specialFocusStatus}` : ""}
+                </p>
+                <p style={{ fontSize: "0.88rem" }}>
+                  {inspectionReport.cmsFindings.deficiencies.length} deficiencies and{" "}
+                  {inspectionReport.cmsFindings.penalties.length} penalties (totaling $
+                  {inspectionReport.cmsFindings.totalFinesInDollars.toLocaleString("en-US")}) in the last{" "}
+                  {inspectionReport.cmsFindings.windowYears} years.
+                </p>
+                <p style={{ fontSize: "0.85rem" }}>
+                  Verify the full history yourself:{" "}
+                  <a href={inspectionReport.proPublicaUrl} target="_blank" rel="noreferrer nofollow">
+                    ProPublica Nursing Home Inspect
+                  </a>{" "}
+                  ·{" "}
+                  <a href={inspectionReport.careCompareUrl} target="_blank" rel="noreferrer nofollow">
+                    Medicare Care Compare
+                  </a>
+                </p>
+
+                <div className="section-title" style={{ marginTop: 12 }}>
+                  All deficiencies ({inspectionReport.cmsFindings.deficiencies.length})
+                </div>
+                {inspectionReport.cmsFindings.deficiencies.length === 0 ? (
+                  <p style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                    No deficiencies recorded in the review window.
+                  </p>
+                ) : (
+                  inspectionReport.cmsFindings.deficiencies.map((d, i) => (
+                    <div key={i} className="source-item">
+                      <strong>
+                        [{d.surveyDate}] {d.surveyType} survey — tag {d.tagNumber}
+                      </strong>
+                      <span
+                        className={`confidence-tag ${isImmediateJeopardy(d.scopeSeverityCode) ? "confidence-unverified" : "confidence-verified"}`}
+                      >
+                        {d.scopeSeverityCode || "?"}
+                      </span>
+                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                        {severityLabel(d.scopeSeverityCode)}
+                        {d.isComplaintDeficiency ? " · complaint-driven" : ""}
+                        {d.isInfectionControlDeficiency ? " · infection control" : ""}
+                      </div>
+                      <div>
+                        <strong>{d.category}:</strong> {d.description}
+                      </div>
+                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                        {d.corrected}
+                        {d.correctionDate ? ` (corrected ${d.correctionDate})` : ""}
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                <div className="section-title" style={{ marginTop: 12 }}>
+                  All penalties ({inspectionReport.cmsFindings.penalties.length})
+                </div>
+                {inspectionReport.cmsFindings.penalties.length === 0 ? (
+                  <p style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                    No penalties recorded in the review window.
+                  </p>
+                ) : (
+                  inspectionReport.cmsFindings.penalties.map((p, i) => (
+                    <div key={i} className="deficiency-row">
+                      <strong>[{p.penaltyDate}]</strong> {p.penaltyType}
+                      {p.fineAmount ? ` — $${p.fineAmount.toLocaleString("en-US")}` : ""}
+                      {p.paymentDenialLengthDays
+                        ? ` — payment denial, ${p.paymentDenialLengthDays} days starting ${p.paymentDenialStartDate}`
+                        : ""}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
           {status === "idle" && (
             <button className="btn" type="button" onClick={onResearch}>
-              Research this facility
+              Research this facility (needs ANTHROPIC_API_KEY — legal actions + media coverage)
             </button>
           )}
 

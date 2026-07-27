@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import FacilityCard from "@/components/FacilityCard";
 import SearchForm, { SearchFormValues } from "@/components/SearchForm";
-import type { DraftResult, Facility, FacilityStatus, ResearchBundle } from "@/lib/types";
+import type { DraftResult, Facility, FacilityStatus, InspectionReport, ResearchBundle } from "@/lib/types";
 
 const STORAGE_KEY = "facility-blog-generator-state-v1";
 
@@ -13,6 +13,7 @@ interface PersistedState {
   statuses: Record<string, FacilityStatus>;
   bundles: Record<string, ResearchBundle>;
   drafts: Record<string, DraftResult>;
+  inspectionReports: Record<string, InspectionReport>;
 }
 
 const DEFAULT_SEARCH: SearchFormValues = { state: "SC", county: "Charleston", maxOverallRating: 2 };
@@ -23,7 +24,10 @@ export default function Home() {
   const [statuses, setStatuses] = useState<Record<string, FacilityStatus>>({});
   const [bundles, setBundles] = useState<Record<string, ResearchBundle>>({});
   const [drafts, setDrafts] = useState<Record<string, DraftResult>>({});
+  const [inspectionReports, setInspectionReports] = useState<Record<string, InspectionReport>>({});
   const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const [inspectionLoading, setInspectionLoading] = useState<Record<string, boolean>>({});
+  const [inspectionErrors, setInspectionErrors] = useState<Record<string, string | null>>({});
 
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -40,6 +44,7 @@ export default function Home() {
         setStatuses(parsed.statuses ?? {});
         setBundles(parsed.bundles ?? {});
         setDrafts(parsed.drafts ?? {});
+        setInspectionReports(parsed.inspectionReports ?? {});
       }
     } catch {
       // Corrupt/old localStorage payload — ignore and start fresh.
@@ -51,9 +56,9 @@ export default function Home() {
   // so we don't overwrite storage with defaults before the real state loads).
   useEffect(() => {
     if (!hydrated) return;
-    const state: PersistedState = { searchValues, facilities, statuses, bundles, drafts };
+    const state: PersistedState = { searchValues, facilities, statuses, bundles, drafts, inspectionReports };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [hydrated, searchValues, facilities, statuses, bundles, drafts]);
+  }, [hydrated, searchValues, facilities, statuses, bundles, drafts, inspectionReports]);
 
   async function handleSearch(values: SearchFormValues) {
     setSearchValues(values);
@@ -123,6 +128,24 @@ export default function Home() {
     }
   }
 
+  async function handleViewInspectionReport(facility: Facility) {
+    setInspectionLoading((prev) => ({ ...prev, [facility.ccn]: true }));
+    setInspectionErrors((prev) => ({ ...prev, [facility.ccn]: null }));
+    try {
+      const res = await fetch(`/api/facilities/${facility.ccn}/inspection-report`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Inspection report failed");
+      setInspectionReports((prev) => ({ ...prev, [facility.ccn]: data.report as InspectionReport }));
+    } catch (err) {
+      setInspectionErrors((prev) => ({
+        ...prev,
+        [facility.ccn]: err instanceof Error ? err.message : "Inspection report failed",
+      }));
+    } finally {
+      setInspectionLoading((prev) => ({ ...prev, [facility.ccn]: false }));
+    }
+  }
+
   function handleDraftChange(ccn: string, draft: DraftResult) {
     setDrafts((prev) => ({ ...prev, [ccn]: draft }));
   }
@@ -146,6 +169,10 @@ export default function Home() {
         <strong>Nothing here publishes automatically.</strong> Legal-action findings come from public web search, not
         a court docket API — every one is flagged for manual confirmation before use. Review every draft before it
         goes anywhere.
+        <br />
+        <strong>"View full inspection report" works right now</strong>, with no Anthropic API key needed — it's pure
+        CMS public data (deficiencies, penalties, ProPublica/Care Compare links). "Research this facility" and
+        "Generate draft" need <code>ANTHROPIC_API_KEY</code> configured first.
       </div>
 
       <SearchForm onSearch={handleSearch} loading={searchLoading} initialValues={searchValues} />
@@ -161,8 +188,12 @@ export default function Home() {
               error={errors[facility.ccn] ?? null}
               bundle={bundles[facility.ccn] ?? null}
               draft={drafts[facility.ccn] ?? null}
+              inspectionReport={inspectionReports[facility.ccn] ?? null}
+              inspectionLoading={inspectionLoading[facility.ccn] ?? false}
+              inspectionError={inspectionErrors[facility.ccn] ?? null}
               onResearch={() => handleResearch(facility)}
               onGenerateDraft={() => handleGenerateDraft(facility)}
+              onViewInspectionReport={() => handleViewInspectionReport(facility)}
               onDraftChange={(draft) => handleDraftChange(facility.ccn, draft)}
               onToggleReviewed={() => handleToggleReviewed(facility.ccn)}
             />

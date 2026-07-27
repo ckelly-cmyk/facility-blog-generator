@@ -22,9 +22,14 @@ that session, so it has **not** been run or compiled yet. Before first use:
 cd facility-blog-generator
 npm install
 cp .env.local.example .env.local
-# then edit .env.local and set ANTHROPIC_API_KEY=sk-ant-...
 npm run dev
 ```
+
+`ANTHROPIC_API_KEY` in `.env.local` is **optional for the first iteration**.
+Facility search and the "View full inspection report" button work with pure
+CMS public data and need no key at all. Only "Research this facility" (web
+search for legal actions/media) and "Generate draft" call Anthropic — add
+`ANTHROPIC_API_KEY` when you're ready to turn those on.
 
 Open http://localhost:3000. Try state `SC`, county `Charleston`, "2 stars and
 below" — this combination was verified live against the CMS API while
@@ -65,11 +70,14 @@ in the project settings. No database, no other services required.
 
 ## Project structure
 
-- `lib/cms.ts` — CMS Provider Data Catalog client (facility search + deficiencies + penalties).
+- `lib/cms.ts` — CMS Provider Data Catalog client (facility search + deficiencies + penalties). No Anthropic dependency.
+- `lib/severity.ts` — plain-language labels for CMS's A-L deficiency scope/severity grid.
+- `lib/public-links.ts` — deterministic ProPublica Nursing Home Inspect / Medicare Care Compare URLs, built from a facility's CCN.
 - `lib/docket-provider.ts` — pluggable legal-action/media research interface; `WebSearchDocketProvider` is the current (web-search-based) implementation.
 - `lib/anthropic.ts` — shared Anthropic client + the "structured output via a forced tool call" helper used by both the research and draft steps.
 - `lib/prompts.ts` — Senior Justice's brand voice, the CTA copy, and the system prompts for both LLM steps.
 - `app/api/facilities/search/route.ts` — facility discovery (CMS only, no LLM call).
-- `app/api/facilities/[ccn]/research/route.ts` — CMS deficiencies/penalties + web-search research for one facility.
-- `app/api/facilities/[ccn]/draft/route.ts` — drafts the blog post from a research bundle.
+- `app/api/facilities/[ccn]/inspection-report/route.ts` — the full CMS deficiency/penalty history + public reference links for one facility. **CMS only, no LLM call, no API key needed.**
+- `app/api/facilities/[ccn]/research/route.ts` — web-search research (legal actions + media) for one facility, plus the same CMS findings. Needs `ANTHROPIC_API_KEY`; degrades gracefully (CMS data still returns) if that call fails.
+- `app/api/facilities/[ccn]/draft/route.ts` — drafts the blog post from a research bundle. Needs `ANTHROPIC_API_KEY`.
 - `app/page.tsx` + `components/` — the review UI.

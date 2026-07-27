@@ -68,6 +68,10 @@ function researchBundleToUserMessage(bundle: ResearchBundle): string {
     });
   }
 
+  parts.push("\n--- PUBLIC VERIFICATION LINKS (always available — cite these, don't invent others) ---");
+  parts.push(`ProPublica Nursing Home Inspect: ${bundle.proPublicaUrl}`);
+  parts.push(`Medicare Care Compare: ${bundle.careCompareUrl}`);
+
   return parts.join("\n");
 }
 
