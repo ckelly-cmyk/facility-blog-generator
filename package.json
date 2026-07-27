@@ -1,0 +1,24 @@
+{
+  "name": "facility-blog-generator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Senior Justice internal demo: finds low-rated nursing home facilities in a county via the CMS Provider Data Catalog, researches inspection history/legal actions/media coverage, and drafts a reviewable blog post per facility.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "typescript": "latest"
+  }
+}
